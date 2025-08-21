@@ -1,16 +1,13 @@
- // Step 1: Zaroori tools ko bulana
+ // ================== YEH POORA SAHI CODE HAI ==================
 const express = require('express');
 const mongoose = require('mongoose');
-require('dotenv').config(); // Isse hum .env file use kar payenge
+require('dotenv').config();
 
-// Step 2: Server aur Port set karna
 const app = express();
-const PORT = process.env.PORT || 3000; // Render apne aap port de dega
+const PORT = process.env.PORT || 3000;
 
-// Step 3: Server ko batana ki JSON data samjhe
 app.use(express.json());
 
-// Step 4: Database se judne ki koshish
 mongoose.connect(process.env.MONGO_URI, {
     useNewUrlParser: true,
     useUnifiedTopology: true,
@@ -22,7 +19,6 @@ mongoose.connect(process.env.MONGO_URI, {
     console.log('MongoDB se judne me error:', err);
 });
 
-// Step 5: Database me data kaisa dikhega, uska structure banana
 const tempSchema = new mongoose.Schema({
     temperature: {
         type: Number,
@@ -34,40 +30,41 @@ const tempSchema = new mongoose.Schema({
     }
 });
 
-// Step 6: Ek model banana jo database me data save karega
 const TempData = mongoose.model('TempData', tempSchema);
 
-// Step 7: Ek raasta (route) banana jahan ESP32 data bhejega
+// Data Lene ka raasta (/data)
 app.post('/data', async (req, res) => {
     try {
-        const { temperature } = req.body; // ESP32 se temperature nikalna
-
-        // Agar temperature nahi mila to error bhejna
+        const { temperature } = req.body;
         if (temperature === undefined) {
             return res.status(400).send('Error: Temperature data nahi mila.');
         }
-
         console.log(`Data mila: Temperature = ${temperature}`);
-
-        // Naya data object banana
-        const newData = new TempData({
-            temperature: temperature
-        });
-
-        // Database me save karna
+        const newData = new TempData({ temperature: temperature });
         await newData.save();
         console.log('Data database me save ho gaya!');
-
-        // ESP32 ko jawab bhejna ki sab theek hai
         res.status(201).send('Data successfully save ho gaya!');
-
     } catch (error) {
         console.log('Data save karne me error:', error);
         res.status(500).send('Server me kuch error aa gaya.');
     }
 });
 
-// Step 8: Server ko chalu karna
+// Data Dene ka raasta (/latest)
+app.get('/latest', async (req, res) => {
+    try {
+        const latestData = await TempData.findOne().sort({ timestamp: -1 });
+        if (latestData) {
+            res.status(200).json(latestData);
+        } else {
+            res.status(404).send('Abhi koi data nahi hai.');
+        }
+    } catch (error) {
+        console.log('Data lene me error:', error);
+        res.status(500).send('Server me kuch error aa gaya.');
+    }
+});
+
 app.listen(PORT, () => {
     console.log(`Server port ${PORT} par chalu ho gaya hai...`);
 });
